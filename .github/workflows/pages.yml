@@ -1,0 +1,37 @@
+name: Publish site
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir -p /tmp/npm && cd /tmp/npm
+          npm pack -q jsqr@1.4.0 leaflet@1.9.4 @fontsource-variable/anek-devanagari@6.0.0 @fontsource-variable/anek-latin@6.0.1
+          for f in *.tgz; do mkdir "${f%.tgz}" && tar xzf "$f" -C "${f%.tgz}"; done
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p lib fonts
+          cp /tmp/npm/jsqr-1.4.0/package/dist/jsQR.js /tmp/npm/leaflet-1.9.4/package/dist/leaflet.js lib/
+          cp /tmp/npm/fontsource-variable-anek-devanagari-6.0.0/package/files/anek-devanagari-devanagari-wght-normal.woff2 fonts/anek-devanagari.woff2
+          cp /tmp/npm/fontsource-variable-anek-devanagari-6.0.0/package/files/anek-devanagari-latin-wght-normal.woff2 fonts/anek-latin.woff2
+          cat parts/app.part.* > app.js
+          sha256sum -c parts/big.sha256
+          mkdir /tmp/site
+          cp -r ./*.js ./*.html ./*.css ./*.webmanifest lib fonts img /tmp/site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+      - id: deploy
+        uses: actions/deploy-pages@v4
