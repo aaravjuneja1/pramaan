@@ -1,0 +1,201 @@
+      <div class="list docs"><button type="button" data-a="view:add">${ico('people')}<span><b>${t('Add someone with no phone', 'बिना फ़ोन वाले को जोड़ें')}</b><small>${t('You check them in each day', 'उनकी हाज़िरी आप लगाएँगे')}</small></span></button>${s.has_place ? `<button type="button" data-a="view:move">${ico('gate')}<span><b>${t('Change location or distance', 'जगह या दूरी बदलें')}</b><small>${s.radius} ${t('metres', 'मीटर')}</small></span></button>` : ''}<button type="button" data-a="view:late">${ico('wall')}<span><b>${t('Add a missed day', 'छूटा हुआ दिन जोड़ें')}</b><small>${t('It is marked “added later”', 'इस पर “बाद में जोड़ा” लिखा रहेगा')}</small></span></button><button type="button" data-a="view:newsite">${ico('gate')}<span><b>${t('New site', 'नई साइट')}</b><small>${t('Gets its own poster', 'इसका अपना पोस्टर होगा')}</small></span></button></div>
+      ${s.members.some(m => m.claim) ? `<h3>${t('Connect codes', 'जोड़ने के कोड')}</h3><p class="fine">${t('If someone you added gets a phone, give them this code when they join.', 'जिसे आपने जोड़ा उसे फ़ोन मिले, तो जुड़ते समय यह कोड दें।')}</p><dl>${s.members.filter(m => m.claim).map(m => `<dt>${esc(m.name)}</dt><dd><code>${esc(m.claim)}</code></dd>`).join('')}</dl>` : ''}</main>`, say: s.has_place ? t('Print the poster and put it at the gate.', 'पोस्टर छापकर गेट पर लगाएँ।') : t('Stand in the middle of the site and press the yellow button.', 'साइट के बीच में खड़े होकर पीला बटन दबाएँ।') };
+  }
+  const newSite = back => page(t('New site', 'नई साइट'), `${field('siten', t('Site name', 'साइट का नाम'), 'maxlength="60"')}${field('sitea', t('Address', 'पता'), 'maxlength="160"')}${pick('sites', t('State', 'राज्य'), ['Delhi', 'Haryana', 'Uttar Pradesh', 'Other'].map(x => [x, x]))}<p class="fine">${t('Days are counted for the state the site is in, because each state has its own welfare board.', 'दिन उसी राज्य में गिने जाते हैं जहाँ साइट है, क्योंकि हर राज्य का अपना बोर्ड है।')}</p>${err()}${btn('new_site', t('Make the site', 'साइट बनाएँ'), 'go')}`, back);
+  function bossExtra(v) {
+    const s = site();
+    if (v === 'newsite') return newSite('view:');
+    if (v === 'add') return page(t('Add a worker', 'मज़दूर जोड़ें'), `<p>${t('Only for someone with no working phone. Everyone else should scan the poster.', 'सिर्फ़ उनके लिए जिनके पास चालू फ़ोन नहीं है। बाकी सब पोस्टर स्कैन करें।')}</p>${field('wname', t('Their name', 'उनका नाम'), 'maxlength="60"')}${pick('wtrade', t('Their work', 'उनका काम'), Object.entries(TRADES).map(([k, h]) => [k, t(k, h)]))}${tickbox('wok', t('They are 18 or older. I read them what Pramaan saves, and they agreed.', 'वे 18 साल या उससे बड़े हैं। मैंने उन्हें बताया कि प्रमाण क्या रखता है, और वे सहमत हैं।'))}${err()}${btn('add_worker', t('Add', 'जोड़ें'), 'go')}`);
+    if (v === 'move') return page(t('Location', 'जगह'), `${pick('radius', t('How far from the middle a scan still counts', 'बीच से कितनी दूर तक स्कैन गिना जाए'), [['100', '100 m'], ['150', '150 m'], ['200', '200 m'], ['300', '300 m'], ['500', '500 m']])}<p>${t('Standing at the site? Press the yellow button. If not, tap the site on the map and save the pin.', 'साइट पर खड़े हैं? पीला बटन दबाएँ। नहीं, तो नक्शे पर साइट को छूकर पिन दर्ज करें।')}</p><div class="map tall" data-map="pick"></div>${err()}${btn('place', t('Save where I am standing', 'जहाँ खड़े हैं वही दर्ज करें'), 'go')}${btn('pin', t('Save the pin on the map', 'नक्शे का पिन दर्ज करें'), 'line')}`);
+    if (v === 'late') return page(t('Add a missed day', 'छूटा हुआ दिन जोड़ें'), `${pick('lm', t('Worker', 'मज़दूर'), s.members.filter(m => !m.left && m.name !== 'Deleted').map(m => [m.id, esc(m.name)]))}${field('ld', t('Day', 'दिन'), `type="date" max="${S.data.today}" min="${plus(S.data.today, -31)}"`)}${err()}${btn('add_day', t('Add and approve this day', 'दिन जोड़ें और मंज़ूर करें'), 'go')}`);
+    if (v === 'history') { const h = S.hist; return page(t('Full history', 'पूरा इतिहास'), !h ? '<span class="spin"></span>' : `<p class="note ${h.broken ? 'badn' : 'good'}">${h.broken ? t(`Line ${h.broken} was changed after it was saved.`, `लाइन ${h.broken} बाद में बदली गई है।`) : t('Every line matches its seal. Nothing has been changed.', 'हर लाइन सही है। कुछ भी बदला नहीं गया।')}</p><ol class="hist">${h.lines.map(e => `<li value="${e.n}"><b>${hist(e)}</b><small>${dn(Backend.iso(Date.parse(e.at)))}, ${clock(e.at)} <code>${e.seal}</code></small></li>`).join('')}</ol>`); }
+  }
+  const hist = e => { const d = e.data, w = site().members.find(m => m.code === d.w)?.name || d.w || '', on = d.d ? ', ' + dn(d.d) : ''; return esc(({ site: t('Site made', 'साइट बनी'), place: t('Location set', 'जगह तय हुई'), join: t(`${w} joined`, `${w} जुड़े`), add_worker: t(`${w} added by contractor`, `ठेकेदार ने ${w} को जोड़ा`), rate: t(`Wage for ${w}: ${rs(d.rate || 0)}`, `${w} की मज़दूरी: ${rs(d.rate || 0)}`), rate_answer: d.ok ? t(`${w} agreed to the wage`, `${w} ने मज़दूरी मानी`) : t(`${w} said no to the wage`, `${w} ने मज़दूरी नहीं मानी`), start: (e.by === 'worker' ? t(`${w} started work`, `${w} ने काम शुरू किया`) : t(`Contractor checked in ${w}`, `ठेकेदार ने ${w} की हाज़िरी लगाई`)) + on, before: t(`Before photo by ${w}`, `${w} ने पहले की फ़ोटो ली`) + on, after: t(`After photo by ${w}`, `${w} ने बाद की फ़ोटो ली`) + on, end: t(`Contractor ended ${w}’s day`, `ठेकेदार ने ${w} का दिन खत्म किया`) + on, answer: `${w}: ${L(STATE[d.answer] || ['', ''])}` + on, reply: (d.there ? t(`${w} says they worked`, `${w} का कहना है कि काम किया`) : t(`${w} agreed`, `${w} ने माना`)) + on, add_day: t(`Day added later for ${w}`, `${w} का दिन बाद में जोड़ा`) + on, pay: t(`${rs(d.amt || 0)} paid to ${w}`, `${w} को ${rs(d.amt || 0)} दिए`), pay_answer: d.ok ? t(`${w} got the money`, `${w} को पैसे मिले`) : t(`${w} says no money came`, `${w} को पैसे नहीं मिले`), ask_certificate: t(`${w} asked for a signature`, `${w} ने हस्ताक्षर माँगे`), remove: t(`${w} removed from the site`, `${w} को साइट से हटाया`), deleted: t(`${w}’s details deleted`, `${w} की जानकारी हटाई गई`), sign: t(`${d.days} days signed for ${w}`, `${w} के ${d.days} दिनों पर हस्ताक्षर`) })[e.type] || e.type); };
+  function account() {
+    const m = S.data.me;
+    return page(t('My account', 'मेरा खाता'), `<dl><dt>${t('Name', 'नाम')}</dt><dd>${esc(m.name)}</dd><dt>${t('Mobile', 'मोबाइल')}</dt><dd>${esc(m.phone)}</dd></dl>${tickbox('auto', t('Read every screen out loud', 'हर स्क्रीन अपने आप पढ़कर सुनाएँ'))}${sites().length > 1 ? `<h3>${t('My sites', 'मेरी साइटें')}</h3><div class="list">${sites().map(s => `<button type="button" data-a="site:${s.id}"><span><b>${esc(s.name)}</b><small>${esc(s.address)}</small></span>${s.id === site().id ? ico('tick') : ''}</button>`).join('')}</div>` : ''}
+      ${m.admin ? btn('admin', t('Team tools', 'टीम के औज़ार'), 'dark') : ''}${btn('install', t('Put Pramaan on my home screen', 'प्रमाण को होम स्क्रीन पर लगाएँ'), 'line')}<details><summary>${t('Change my PIN', 'पिन बदलें')}</summary>${field('old', t('Old PIN', 'पुराना पिन'), pinAttr)}${field('pin', t('New PIN', 'नया पिन'), pinAttr)}${btn('change_pin', t('Change', 'बदलें'), 'dark')}</details>${m.role === 'worker' ? `<details><summary>${t('Leave and delete my information', 'छोड़ें और मेरी जानकारी हटाएँ')}</summary><p>${t('Your name, number, PIN and photos are removed for good. Save your papers first.', 'आपका नाम, नंबर, पिन और फ़ोटो हमेशा के लिए हट जाएँगे। पहले अपने कागज़ रख लें।')}</p>${field('dpin', t('Your PIN', 'आपका पिन'), pinAttr)}${btn('delete_me', t('Delete for good', 'हमेशा के लिए हटाएँ'), 'dark')}</details>` : ''}${err()}${btn('logout', t('Log out', 'लॉग आउट'), 'line')}`);
+  }
+
+  /* ---------- the Pramaan team ---------- */
+  function adminView() {
+    const a = S.admin, q = String(S.form.aq || '').toLowerCase();
+    if (!a) return page(t('Team tools', 'टीम के औज़ार'), `<span class="spin"></span>${err()}`, 'view:account');
+    const people = a.people.filter(p => !q || [p.name, p.phone, p.codes].join(' ').toLowerCase().includes(q));
+    return page(t('Team tools', 'टीम के औज़ार'), `${btn('admin_csv', t('Download every site’s days', 'सभी साइटों के दिन डाउनलोड करें'), 'go')}<h3>${t('Sites', 'साइटें')} (${a.sites.length})</h3><div class="list">${a.sites.map(k => `<div><span class="nm"><b>${esc(k.short)} ${esc(k.name)}</b><small>${esc(k.owner)}, ${esc(k.phone)}</small><small>${k.workers} ${t('workers', 'मज़दूर')}, ${k.days} ${t('days', 'दिन')}${k.last ? `, ${t('last', 'आख़िरी')} ${dn(k.last)}` : ''}</small></span></div>`).join('')}</div>
+      <h3 class="find">${t('People', 'लोग')} (${a.people.length})</h3>${field('aq', t('Find by name, number or code', 'नाम, नंबर या कोड से खोजें'), '')}${btn('noop', t('Find', 'खोजें'), 'line')}<div class="list">${people.slice(0, 60).map(p => `<button type="button" data-a="view:person-${p.id}"><span><b>${esc(p.name)}</b><small>${p.phone ? esc(p.phone) : t('no phone', 'फ़ोन नहीं')}${p.codes ? ', ' + esc(p.codes) : ''}${p.role === 'contractor' ? ', ' + t('contractor', 'ठेकेदार') : ''}</small></span></button>`).join('')}</div>${err()}`, 'view:account');
+  }
+  function personView(id) {
+    const p = S.admin?.people.find(x => x.id === id); if (!p) { S.view = 'admin'; return adminView(); }
+    return page(esc(p.name), `<dl><dt>${t('Mobile', 'मोबाइल')}</dt><dd>${esc(p.phone || '–')}</dd><dt>${t('Worker codes', 'मज़दूर कोड')}</dt><dd>${esc(p.codes || '–')}</dd></dl>${p.admin ? '' : `${p.phone ? `<h3>${t('Forgotten PIN', 'पिन भूल गए')}</h3><p>${t('Give the phone to them to type a new PIN.', 'फ़ोन उन्हें दें ताकि वे नया पिन लिखें।')}</p>${field('apin', t('New 6-digit PIN', 'नया 6 अंकों का पिन'), pinAttr)}${btn('admin_pin:' + p.id, t('Save the new PIN', 'नया पिन दर्ज करें'), 'dark')}` : ''}${p.role === 'worker' ? `<h3>${t('Delete this person', 'इस व्यक्ति को हटाएँ')}</h3><p>${t('Only if they asked you to. Name, number, PIN and photos are removed for good.', 'सिर्फ़ उनके कहने पर। नाम, नंबर, पिन और फ़ोटो हमेशा के लिए हट जाएँगे।')}</p>${btn(S.sure === p.id ? 'admin_delete:' + p.id : 'sure:' + p.id, S.sure === p.id ? t('Press again to delete for good', 'हमेशा के लिए हटाने को फिर दबाएँ') : t('Delete', 'हटाएँ'), 'line')}` : ''}`}${err()}`, 'view:admin');
+  }
+
+  /* ---------- which screen ---------- */
+  function current() {
+    if (!S.token) return door();
+    if (!S.data) return { html: `<main class="mid"><span class="spin"></span>${S.offline ? `<p>${L(ERR.offline)}</p>${btn('reload', t('Try again', 'फिर कोशिश करें'), 'line')}` : ''}</main>` };
+    const v = S.view, w = S.data.me.role === 'worker', s = site();
+    if (v === 'account') return account();
+    if (S.data.me.admin && v === 'admin') return adminView(); if (S.data.me.admin && v.startsWith('person-')) return personView(v.slice(7));
+    if (!s) return w ? { html: `<main class="mid">${wall(0, 0)}<h1>${t('Scan the poster at your site', 'साइट का पोस्टर स्कैन करें')}</h1>${err()}${btn('scan', ico('qr') + t('Scan', 'स्कैन करें'), 'go')}</main>`, say: t('Press the yellow button and scan the poster.', 'पीला बटन दबाएँ और पोस्टर स्कैन करें।') } : newSite('view:account');
+    if (v.startsWith('day-')) return dayView(v.slice(4)); if (v === 'form27') return form27();
+    if (w) return { today: workerToday, days: workerDays, money: workerMoney, papers: workerPapers }[S.tab]();
+    if (v.startsWith('pay-')) return payView(v.slice(4)); if (v.startsWith('sign-')) return signView(v.slice(5)); if (v) { const x = bossExtra(v); if (x) return x; }
+    return { today: bossToday, approve: bossApprove, pay: bossPay, papers: bossPapers, site: bossSite }[S.tab]?.() || bossToday();
+  }
+  let last = '';
+  function draw() {
+    const v = current(), full = S.token && S.data && site() && !S.view, w = S.data?.me.role === 'worker', a = document.activeElement, focus = root.contains(a) ? a.id && '#' + CSS.escape(a.id) : '', y = $('main', root)?.scrollTop, key = [!!S.token, S.tab, S.view, S.site, S.hi].join();
+    const head = full ? `<header><button type="button" class="me" data-a="view:account"><b>${esc(site().name)}</b><span>${esc(S.data.me.name)}</span></button>${btn('listen', ico('say') + `<span>${t('Listen', 'सुनें')}</span>`, 'listen')}${btn('lang', S.hi ? 'English' : 'हिंदी', 'lang')}</header>` : '';
+    const n = full && !w ? site().members.reduce((k, m) => k + open(m).length, 0) : 0;
+    root.innerHTML = `${S.offline && S.data ? `<p class="offl">${t('No internet. Your scans are kept on this phone.', 'इंटरनेट नहीं है। आपके स्कैन इसी फ़ोन में रखे हैं।')}</p>` : ''}${head}${v.html}${full ? nav(w ? [['today', 'home', t('Today', 'आज')], ['days', 'wall', t('My days', 'मेरे दिन')], ['money', 'rupee', t('Money', 'पैसे')], ['papers', 'paper', t('Papers', 'कागज़')]] : [['today', 'home', t('Today', 'आज')], ['approve', 'tick', t('Approve', 'मंज़ूरी'), n], ['pay', 'rupee', t('Wages', 'मज़दूरी')], ['papers', 'paper', t('Papers', 'कागज़')], ['site', 'gate', t('Site', 'साइट')]]) : ''}`;
+    root.lang = S.hi ? 'hi' : 'en'; root.classList.toggle('busy', !!S.busy); root.dataset.role = w ? 'worker' : S.data ? 'contractor' : 'door';
+    if (key === last) { const m = $('main', root); if (m) m.scrollTop = y || 0; if (focus) $(focus, root)?.focus({ preventScroll: true }); }
+    const changed = key !== last; last = key; S.say = v.say || ''; if (S.auto && S.say && S.say !== spoken && (changed || root.contains(document.activeElement) || true)) { spoken = S.say; speak(S.say, S.hi, noVoice); }
+    fillPhotos(); fillMaps(); pad();
+  }
+  const noVoice = () => toast(t('This phone cannot read aloud.', 'इस फ़ोन में हिंदी आवाज़ नहीं है। फ़ोन की सेटिंग में हिंदी आवाज़ डाउनलोड करें।'));
+  function toast(m) { let e = $(':scope > .toast', root.parentElement); if (!e) { e = document.createElement('div'); e.className = 'toast'; e.setAttribute('role', 'status'); root.parentElement.append(e); } e.textContent = m; e.classList.add('up'); clearTimeout(e.t); e.t = setTimeout(() => e.classList.remove('up'), 3800); }
+  let inked = false;
+  function pad() {
+    const c = $('.pad', root); if (!c) return; const g = c.getContext('2d'); let on = false; inked = false; Object.assign(g, { lineWidth: 5, lineCap: 'round', lineJoin: 'round', strokeStyle: '#1f1714' });
+    const xy = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+    c.onpointerdown = e => { on = true; try { c.setPointerCapture(e.pointerId); } catch {} g.beginPath(); g.moveTo(...xy(e)); }; c.onpointermove = e => { if (on) { g.lineTo(...xy(e)); g.stroke(); if (!inked) $('.err', root)?.remove(); inked = true; } }; c.onpointerup = c.onpointercancel = () => { on = false; };
+  }
+
+  /* ---------- camera and scanner sheets ---------- */
+  function sheet(html) { const e = document.createElement('div'); e.className = 'sheet'; e.lang = S.hi ? 'hi' : 'en'; e.innerHTML = html; root.parentElement.append(e); let shut = false; const close = () => { if (shut) return; shut = true; stopCam(); e.dispatchEvent(new Event('gone')); e.remove(); }; $('[data-x]', e).onclick = close; $('[data-x]', e).focus(); return [e, close]; }
+  function takePhoto(kind) {
+    const s = site(), day = mine().days.at(-1), title = kind === 'before' ? t('Photo before work', 'काम से पहले की फ़ोटो') : t('Your work today', 'आज का काम');
+    const [e, close] = sheet(`<div class="cam"><button type="button" class="ib" data-x aria-label="${t('Close', 'बंद करें')}">${ico('x')}</button><b>${title}</b></div><div class="view"><video playsinline muted></video><canvas hidden></canvas><p class="msg">${t('Show the work, not faces', 'काम दिखाएँ, चेहरा नहीं')}</p></div><div class="ctl"></div>`);
+    const v = $('video', e), c = $('canvas', e), ctl = $('.ctl', e), msg = $('.msg', e); let img = null, was = '', print = '';
+    speak2(t('Take a photo of the work, not of faces. Press the round button.', 'फ़ोन को काम की तरफ़ करें, चेहरे की तरफ़ नहीं। फिर गोल बटन दबाएँ।'));
+    if (kind === 'after' && day?.before && day.before !== 'q') (async () => { try { photos[day.before] ||= (await be.call('photo', S.token, { id: day.before })).img; $('.view', e).insertAdjacentHTML('beforeend', `<figure><img src="${photos[day.before]}" alt=""><figcaption>${t('Before', 'पहले')}</figcaption></figure>`); } catch {} })();
+    const later = kind === 'before' ? `<button type="button" class="link" data-c="later">${t('Not now', 'अभी नहीं')}</button>` : '';
+    const stampText = () => `${s.name}   ${dayName(Backend.iso(be.now()), false)}   ${clock(be.now())}`;
+    const hex = async data => { if (!crypto.subtle) return ''; return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join(''); };
+    const got = async (src, w, h, file) => { const raw = document.createElement('canvas'); raw.width = Math.min(640, w); raw.height = Math.round(h * raw.width / w); raw.getContext('2d').drawImage(src, 0, 0, raw.width, raw.height); const bytes = file ? await file.arrayBuffer() : new TextEncoder().encode(raw.toDataURL('image/png')); img = shrink(src, w, h, stampText()); print = await hex(bytes); const i = new Image(); i.onload = () => { c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); }; i.src = img; c.hidden = false; v.hidden = true; stopCam(); msg.hidden = true; ctl.innerHTML = `<button type="button" class="line" data-c="again">${t('Again', 'फिर से')}</button><button type="button" class="go" data-c="use">${kind === 'before' ? t('Save', 'दर्ज करें') : t('Finish my day', 'दिन खत्म करें')}</button>`; };
+    const other = why => { was = why; msg.textContent = why === 'no' ? t('The camera did not open. Press the button below.', 'कैमरा नहीं खुला। नीचे का बटन दबाएँ।') : ''; ctl.innerHTML = `<label class="go">${ico('cam')}${t('Open the camera', 'कैमरा खोलें')}<input type="file" accept="image/*" capture="environment" class="vis"></label>${demo ? `<button type="button" class="line" data-c="sample">${t('Use a sample photo', 'नमूना फ़ोटो लगाएँ')}</button>` : ''}${later}`; };
+    const begin = () => { img = null; c.hidden = true; v.hidden = false; msg.hidden = false; ctl.innerHTML = `<button type="button" class="shut" data-c="shoot" aria-label="${t('Take the photo', 'फ़ोटो लें')}"></button>${demo ? `<button type="button" class="line" data-c="sample">${t('Use a sample photo', 'नमूना फ़ोटो लगाएँ')}</button>` : ''}${later}`; openCam(v).catch(x => { if (x.message !== 'closed') other('no'); }); };
+    ctl.addEventListener('click', async ev => {
+      const k = ev.target.closest('[data-c]')?.dataset.c; if (!k) return;
+      if (k === 'later') close(); if (k === 'shoot' && v.videoWidth) got(v, v.videoWidth, v.videoHeight);
+      if (k === 'sample') got(samplePhoto(kind === 'after'), 640, 480);
+      if (k === 'again') was ? (c.hidden = true, msg.hidden = false, other(was)) : begin();
+      if (k === 'use') { if (!img) return; const pic = img, fp = print; close(); await saveAt('add_photo', { member: mine().id, kind, img: pic, ...(fp && { fp }) }, kind === 'before' ? t('Photo saved', 'फ़ोटो दर्ज हो गई') : t('Your day is saved', 'आपका दिन दर्ज हो गया')); }
+    });
+    ctl.addEventListener('change', async ev => { const f = ev.target.files?.[0]; if (!f) return; try { const b = await createImageBitmap(f); await got(b, b.width, b.height, f); } catch { msg.textContent = L(ERR.bad_photo); } });
+    begin();
+  }
+  const speak2 = m => { if (S.auto) speak(m, S.hi, noVoice); };
+  /* Anything that must happen at the site: find the phone first, then send. */
+  async function saveAt(action, p, ok) {
+    S.busy = 'place'; S.err = ''; draw(); let at; try { at = await place(); } catch (e) { showErr(e); S.busy = ''; draw(); speak2(S.err); return null; }
+    S.busy = ''; lastErr = ''; const r = await send(action, { ...p, ...at, dev }, { ok, wait: true }); if (!r && lastErr === 'too_far') whereSheet(at); if (r && navigator.vibrate && !EMBED) try { navigator.vibrate(120); } catch {} if (r && ok) speak2(ok); return r;
+  }
+  /* The site, and where this phone is, on a real map. Nothing here is saved. */
+  function whereSheet(at) {
+    const s = site(); if (s?.lat == null) return;
+    const [e] = sheet(`<div class="cam"><button type="button" class="ib" data-x aria-label="${t('Close', 'बंद करें')}">${ico('x')}</button><b>${t('Where is the site?', 'साइट कहाँ है?')}</b></div><div class="view where"><p aria-live="polite">${t('Finding your phone…', 'आपका फ़ोन ढूँढ रहे हैं…')}</p><div class="map"></div></div><div class="ctl"><a class="go" href="${Maps.directions(s)}" target="_blank" rel="noopener">${t('Show the way', 'रास्ता दिखाएँ')}</a></div>`);
+    const m = Maps.make($('.map', e), { site: s }), say = $('.where p', e);
+    const got = p => { if (!e.isConnected) return; const d = Maps.metres(s, p), ok = d <= s.radius + Math.min(p.acc || 0, 100); m.here(p); m.fit(); say.textContent = ok ? t(`You are at the site (${d} m from the middle).`, `आप साइट पर हैं (बीच से ${d} मीटर)।`) : t(`You are ${d} m away. Go inside the red circle.`, `आप ${d} मीटर दूर हैं। लाल घेरे के अंदर जाएँ।`); say.className = ok ? '' : 'warn'; };
+    e.addEventListener('gone', () => m.map.remove());
+    if (at) got(at); else place().then(got, () => { if (e.isConnected) say.textContent = L(ERR.no_place); });
+  }
+  /* Maps inside a screen are kept while the screen redraws, so a chosen pin does not jump back. */
+  const kept = {};
+  function fillMaps() {
+    const seen = new Set();
+    for (const slotEl of $$('[data-map]', root)) {
+      const kind = slotEl.dataset.map, s = site(), key = [kind, s.id, s.lat, s.lng].join(); seen.add(key);
+      if (!kept[key]) { const el = document.createElement('div'); el.className = slotEl.className; slotEl.replaceWith(el); kept[key] = { el, m: Maps.make(el, kind === 'pick' ? { site: s, radius: +F.radius || s.radius, onPick: () => {} } : { site: s }) }; if (kind === 'pick' && s.lat == null) place().then(p => { if (el.isConnected) kept[key]?.m.map.setView(p, 17); }, () => {}); }
+      else { slotEl.replaceWith(kept[key].el); kept[key].m.map.invalidateSize(); kept[key].m.size(+F.radius || s.radius); }
+    }
+    for (const k in kept) if (!seen.has(k)) { kept[k].m.map.remove(); delete kept[k]; }
+  }
+  const picker = () => Object.entries(kept).find(([k]) => k.startsWith('pick,'))?.[1].m;
+  function scan() {
+    const [e, close] = sheet(`<div class="cam"><button type="button" class="ib" data-x aria-label="${t('Close', 'बंद करें')}">${ico('x')}</button><b>${t('Scan the poster', 'पोस्टर स्कैन करें')}</b></div><div class="view scan"><video playsinline muted></video><i class="frame"></i><p class="msg">${t('Hold the phone in front of the code', 'फ़ोन को कोड के सामने रखें')}</p></div><div class="ctl">${demo ? `<button type="button" class="go" data-c="demo">${t('Scan the sample poster', 'नमूना पोस्टर स्कैन करें')}</button>` : ''}<details><summary>${t('Camera not working? Write the code', 'कैमरा नहीं चल रहा? कोड लिखें')}</summary><div class="inl"><input maxlength="10" autocapitalize="characters" autocomplete="off" aria-label="${t('Code under the QR', 'QR के नीचे का कोड')}"><button type="button" class="dark" data-c="type">${t('Go', 'आगे')}</button></div></details></div>`);
+    speak2(t('Hold the phone in front of the code on the poster.', 'फ़ोन को पोस्टर के कोड के सामने रखें।'));
+    const v = $('video', e), msg = $('.msg', e), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); let live = true, busy = false; e.addEventListener('gone', () => { live = false; });
+    const found = async text => { const code = readCode(text); if (busy) return; if (!code) { msg.textContent = L(ERR.bad_site); return; } busy = true; try { await arrive(code, close); close(); } catch (x) { msg.textContent = L(ERR[x.message] || ERR.unknown); busy = false; } };
+    e.addEventListener('click', ev => { const k = ev.target.closest('[data-c]')?.dataset.c; if (k === 'demo') found(demo.code()); if (k === 'type') found($('input', e).value); });
+    openCam(v).then(async () => { const D = window.BarcodeDetector && await BarcodeDetector.getSupportedFormats().then(f => f.includes('qr_code')).catch(() => false) ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+      while (live) { if (v.videoWidth) { let r = null; try { if (D) r = (await D.detect(v))[0]?.rawValue; else { const k = Math.min(1, 640 / v.videoWidth); c.width = v.videoWidth * k; c.height = v.videoHeight * k; g.drawImage(v, 0, 0, c.width, c.height); r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data; } } catch {} if (r) await found(r); } await new Promise(f => setTimeout(f, 180)); }
+    }).catch(() => { msg.textContent = t('The camera did not open. Write the code from the poster below.', 'कैमरा नहीं खुला। पोस्टर का कोड नीचे लिखें।'); if (!demo) $('details', e).open = true; });
+  }
+  /* A poster was scanned, in the app or with the phone's own camera. */
+  async function arrive(code, found) {
+    const known = sites().find(s => s.code === code); let info = known;
+    if (!known) { info = await be.call('site_info', null, { code }); }
+    S.scanned = { code, name: info.name, address: info.address, id: known?.id }; S.err = '';
+    if (S.token && S.data?.me.role === 'worker') {
+      if (!known) { await be.call('join', S.token, { code }); await load(); S.scanned.id = sites().find(s => s.code === code)?.id; demo?.changed(api); }
+      S.site = S.scanned.id; setTab('today'); draw(); const m = mine(); if (m && !m.days.some(x => x.d === S.data.today || x.state === 'working')) { found?.(); await start(); }
+    } else { S.view = ''; draw(); }
+  }
+  const start = async () => { const r = await saveAt('start', { member: mine().id }, t('Your day has started', 'आपका दिन शुरू हो गया')); if (r) { S.scanned = null; draw(); if (mine().days.at(-1)?.state === 'working') takePhoto('before'); } };
+
+  /* ---------- buttons ---------- */
+  const F = S.form, num = v => Math.round(+String(v ?? '').replace(/[^\d.]/g, ''));
+  const enter = async (action, p) => { S.busy = action; S.err = ''; draw(); try { const r = await be.call(action, null, p); S.token = r.token; S.busy = ''; S.view = ''; for (const k in F) delete F[k]; persist(); const sc = S.scanned; await load(); if (sc && S.data?.me.role === 'worker') await arrive(sc.code); demo?.changed(api); } catch (e) { S.busy = ''; showErr(e); draw(); } };
+  const A = {
+    tab(k) { setTab(k); }, view(k = '') { S.view = k; S.err = ''; S.sure = ''; delete F.radius; if (k === 'history') { S.hist = null; } }, lang() { S.hi = !S.hi; spoken = ''; if (!demo) store.set('hi', S.hi); demo?.lang?.(S.hi); }, listen() { spoken = S.say; speak(S.say || t('Nothing to read here.', 'यहाँ पढ़ने को कुछ नहीं है।'), S.hi, noVoice); },
+    reload: load, scan, start, agree() { S.view = 'join'; }, cam: takePhoto, site(id) { S.site = id; setTab('today'); },
+    login: () => enter('login', { phone: F.phone, pin: F.pin }),
+    signup: role => enter('signup', { role, name: F.name, phone: F.phone, pin: F.pin, age: num(F.age), trade: F.trade || 'Helper', firm: F.firm, invite: F.invite, claim: F.claim, consent: role === 'worker' || !!F.consent, site: S.scanned?.code }),
+    async logout() { if (S.queue.length) { S.err = t('Some scans are still waiting for internet. Log out later.', 'कुछ स्कैन अभी भेजने बाकी हैं। बाद में लॉग आउट करें।'); return; } try { await be.call('logout', S.token); } catch {} Object.assign(S, { token: null, data: null, view: '', tab: 'today', scanned: null }); persist(); },
+    rate: (r, a) => send('rate_ok', { member: mine().id, rate: +r, ok: a === 'y' }, { ok: t('Saved', 'दर्ज हो गया') }), pay_ok: (id, a) => send('pay_ok', { pay: id, ok: a === 'y' }, { ok: t('Saved', 'दर्ज हो गया') }), reply: (id, a) => send('reply', { day: id, there: a === 'y' }, { ok: t('Your contractor can see your answer', 'आपका जवाब ठेकेदार को दिखेगा') }), ask_cert: () => send('ask_cert', { member: mine().id }),
+    async one(id, answer, why) { if (await send('answer', { days: [id], answer, ...(why && { why }) }, { ok: t('Saved', 'दर्ज हो गया') })) { S.view = ''; draw(); } },
+    async approve() { const ids = site().members.flatMap(open).filter(x => !S.off.has(x.id)).map(x => x.id); if (!ids.length) return; await send('answer', { days: ids, answer: 'approved' }, { ok: t(`${ids.length} days approved`, `${ids.length} दिन मंज़ूर`) }); },
+    help_start: id => send('help_start', { member: id }), help_end: id => send('help_end', { member: id }),
+    async rate_set(id) { if (await send('rate', { member: id, rate: num(F['r' + id]) }, { ok: t('Sent to the worker to agree', 'मज़दूर को मानने के लिए भेजा') })) { delete F['r' + id]; draw(); } },
+    async pay(id, how) { if (await send('pay', { member: id, amt: num(F.amt), how }, { ok: t('Sent to the worker to confirm', 'मज़दूर की हाँ के लिए भेजा') })) { delete F.amt; draw(); } },
+    async sign(id) { if (String(F.sname || '').trim().length < 2) { S.err = L(ERR.no_name); return; } if (!inked) { S.err = L(ERR.no_sig); return; } const sig = $('.pad', root).toDataURL('image/png'); const r = await send('sign', { member: id, name: F.sname, role: F.srole || 'Contractor', sig }); if (r) { S.view = ''; draw(); openDoc('slip', r.code); } }, clear() {},
+    async place() { S.busy = 'place'; draw(); try { const p = await place(); S.busy = ''; if (await send('place', { site: site().id, ...p, ...(F.radius && { radius: +F.radius }) }, { ok: t('Location saved', 'जगह दर्ज हो गई') })) { S.view = ''; draw(); } } catch (e) { S.busy = ''; showErr(e); draw(); } },
+    async new_site() { const r = await send('new_site', { name: F.siten, address: F.sitea, state: F.sites || 'Delhi' }); if (r) { S.site = r.site; setTab('site'); delete F.siten; delete F.sitea; draw(); } },
+    async add_worker() { if (await send('add_worker', { site: site().id, name: F.wname, trade: F.wtrade || 'Helper', consent: !!F.wok }, { ok: t('Added', 'जोड़ दिया') })) { delete F.wname; delete F.wok; S.view = ''; draw(); } },
+    async add_day() { if (await send('add_day', { member: F.lm || site().members.find(m => !m.left && m.name !== 'Deleted')?.id, d: F.ld || S.data.today }, { ok: t('Day added', 'दिन जुड़ गया') })) { S.view = ''; draw(); } },
+    async change_pin() { if (await send('change_pin', { old: F.old, pin: F.pin }, { ok: t('PIN changed', 'पिन बदल गया') })) { delete F.old; delete F.pin; draw(); } },
+    where() { whereSheet(); }, noop() {}, sure(id) { S.sure = id; },
+    async remove(id) { if (await send('remove', { member: id }, { ok: t('Removed from this site', 'साइट से हटा दिया') })) { S.view = ''; S.sure = ''; draw(); } },
+    async pin() { const spot = picker()?.spot; if (!spot) { S.err = t('Tap the site on the map first.', 'पहले नक्शे पर साइट को छुएँ।'); return; } if (await send('place', { site: site().id, ...spot, by: 'map', ...(F.radius && { radius: +F.radius }) }, { ok: t('Location saved', 'जगह दर्ज हो गई') })) { S.view = ''; draw(); } },
+    async admin() { S.view = 'admin'; S.admin = null; draw(); try { S.admin = await be.call('admin_overview', S.token); } catch (e) { showErr(e); } },
+    async admin_csv() { try { const ok = await saveFile('pramaan-all-days.csv', toCsv(await be.call('admin_days', S.token))); toast(ok ? t('File saved', 'फ़ाइल सेव हो गई') : t('The file was not saved', 'फ़ाइल सेव नहीं हुई')); } catch (e) { showErr(e); } },
+    async admin_pin(id) { if (await send('admin_reset_pin', { user: id, pin: F.apin }, { ok: t('New PIN saved', 'नया पिन दर्ज हो गया') })) { delete F.apin; draw(); } },
+    async admin_delete(id) { if (await send('admin_delete', { user: id }, { ok: t('Deleted', 'हटा दिया') })) { S.sure = ''; await A.admin(); } },
+    async delete_me() { S.busy = 'x'; try { await be.call('delete_me', S.token, { pin: F.dpin }); if (!demo) store.set('form27-' + slot, null); Object.assign(S, { token: null, data: null, view: '', busy: '', scanned: null }); for (const k in F) delete F[k]; persist(); toast(t('Your information is deleted', 'आपकी जानकारी हटा दी गई')); demo?.changed(api); } catch (e) { S.busy = ''; showErr(e); } },
+    async history() { S.view = 'history'; S.hist = null; draw(); try { S.hist = await be.call('history', S.token, { site: site().id }); } catch (e) { S.view = ''; showErr(e); } },
+    async csv() { const ok = await saveFile('pramaan-days.csv', toCsv(S.data)); toast(ok ? t('File saved', 'फ़ाइल सेव हो गई') : t('The file was not saved', 'फ़ाइल सेव नहीं हुई')); },
+    async install() { if (window.installPrompt) { window.installPrompt.prompt(); } else toast(EMBED ? t('This works on your own web address.', 'यह आपके अपने पते पर चलेगा।') : /iphone|ipad/i.test(navigator.userAgent) ? t('Press Share, then “Add to Home Screen”.', 'Share दबाएँ, फिर “Add to Home Screen”।') : t('Open the browser menu, then press “Add to Home screen”.', 'ब्राउज़र मेन्यू खोलें, फिर “होम स्क्रीन पर जोड़ें” दबाएँ।')); },
+    doc: (k, id) => openDoc(k, id), async big(id) { try { photos[id] ||= (await be.call('photo', S.token, { id })).img; } catch { return; } const [e] = sheet(`<div class="cam"><button type="button" class="ib" data-x>${ico('x')}</button><b>${t('Photo', 'फ़ोटो')}</b></div><div class="view"><img src="${photos[id]}" alt="${t('Work photo', 'काम की फ़ोटो')}"></div>`); }
+  };
+  async function openDoc(kind, id) {
+    const s = site(); let html = '';
+    try {
+      if (kind === 'slip') html = Docs.slip(await be.call('verify', null, { code: id }), id);
+      if (kind === 'record') html = Docs.record(mine(), s, money(mine()));
+      if (kind === 'form27') { const f = { father: F.father, addr: F.addr, home: F.home, dob: F.dob, married: F.married }; store.set('form27-' + slot, f); html = Docs.form27(mine(), s, { ...f, name: S.data.me.name, trade: S.data.me.trade, today: S.data.today }); }
+      if (kind === 'poster') html = Docs.poster(s); if (kind === 'register') html = Docs.register(s, S.data.today, S.data.me);
+      const m = s.members.find(m => m.id === id); if (kind === 'proof') html = Docs.proof(m, s, money(m), S.data.me); if (kind === 'wage') html = Docs.wage(m, s, S.data.today, S.data.me);
+      Docs.show(html, S.hi, kind);
+    } catch (e) { showErr(e); draw(); }
+  }
+  root.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-a]'); if (!b) return; const [k, ...a] = b.dataset.a.split(':'); if (!A[k] || (S.busy && k !== 'listen')) return;
+    if (k !== 'listen') S.err = ''; const r = A[k](...a); if (r instanceof Promise) await r;
+    if (k === 'sign' && S.err && $('.pad', root)) { $('.err', root)?.remove(); $('.pad', root).insertAdjacentHTML('afterend', err()); return; }
+    if (!['listen', 'scan', 'cam', 'doc', 'big', 'install', 'csv', 'admin_csv', 'where'].includes(k) || S.err) draw();
+  });
+  const keep = ev => { const e = ev.target; if (e.dataset.off) { e.checked ? S.off.delete(e.dataset.off) : S.off.add(e.dataset.off); const b = $('.bar .go', root); if (b) { const n = site().members.flatMap(open).filter(x => !S.off.has(x.id)).length; b.textContent = t(`Approve ${n}`, `${n} मंज़ूर करें`); } } if (e.dataset.f) { F[e.dataset.f] = e.type === 'checkbox' ? e.checked : e.value; if (e.dataset.f === 'radius') picker()?.size(+e.value); if (e.dataset.f === 'auto') { S.auto = e.checked; store.set('auto-' + slot, S.auto); if (S.auto) { spoken = ''; speak(t('I will read every screen out loud.', 'अब मैं हर स्क्रीन पढ़कर सुनाऊँगा।'), S.hi, noVoice); } } } };
+  root.addEventListener('input', keep); root.addEventListener('change', keep);
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('.go', root)?.click(); } });
+  const api = { S, load, draw, arrive, setTab, toast, use(token) { Object.assign(S, { token, data: null, view: '', tab: 'today', site: null, scanned: null, err: '' }); return load(); }, open: openDoc };
+  F.auto = S.auto; return api;
+}
+/* The five columns the tracking sheet reads. Codes only, never names. */
+function toCsv(data) {
+  const word = { approved: 'Approved', half: 'Approved half day', disputed: 'Disputed', none: 'Disputed', silent: 'No reply', waiting: 'Waiting', working: 'Waiting' };
+  const hm = t => t ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(new Date(t)) : '';
+  return ['Worker code,Date,Start time,After photo?,Contractor’s answer', ...data.sites.flatMap(s => s.members.flatMap(m => m.days.map(x => [m.code, x.d, hm(x.start), x.photo ? 'Yes' : 'No', word[x.answer || x.state] || 'No reply'].join(','))))].join('\r\n');
+}
