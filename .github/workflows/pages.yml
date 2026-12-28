@@ -1,5 +1,7 @@
 name: Publish site
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +24,7 @@ jobs:
           npm pack -q jsqr@1.4.0 leaflet@1.9.4 @fontsource-variable/anek-devanagari@6.0.0 @fontsource-variable/anek-latin@6.0.1
           for f in *.tgz; do mkdir "${f%.tgz}" && tar xzf "$f" -C "${f%.tgz}"; done
           cd "$GITHUB_WORKSPACE"
-          mkdir -p lib fonts
+          mkdir -p lib fonts img
           cp /tmp/npm/jsqr-1.4.0/package/dist/jsQR.js /tmp/npm/leaflet-1.9.4/package/dist/leaflet.js lib/
           cp /tmp/npm/fontsource-variable-anek-devanagari-6.0.0/package/files/anek-devanagari-devanagari-wght-normal.woff2 fonts/anek-devanagari.woff2
           cp /tmp/npm/fontsource-variable-anek-devanagari-6.0.0/package/files/anek-devanagari-latin-wght-normal.woff2 fonts/anek-latin.woff2
