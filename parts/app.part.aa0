@@ -1,0 +1,22 @@
+/* One phone. The demo puts two of these on the page; a real visitor gets one that fills the screen. */
+function createApp(root, { be, slot = 'me', demo = null, hi = true }) {
+  const say2 = store.get('auto-' + slot);
+  const S = { token: demo ? demo.token : store.get('token-' + slot), data: demo ? null : store.get('data-' + slot), queue: demo ? [] : store.get('queue-' + slot) || [], hi, auto: say2 ?? false, tab: 'today', view: '', site: null, scanned: null, busy: '', err: '', form: {}, off: new Set(), role: 'worker', pop: false };
+  const t = (en, h) => S.hi ? h : en, L = p => p[S.hi ? 1 : 0], dn = (d, long) => dayName(d, S.hi, long);
+  const btn = (a, label, cls = '') => `<button type="button" data-a="${esc(a)}" class="${cls}">${label}</button>`;
+  const chip = x => `<span class="chip ${x.state}">${L(STATE[x.state])}</span>`;
+  const err = () => S.err ? `<p class="err" role="alert">${S.err}</p>` : '';
+  const photos = {}; let spoken = '', lastErr = '';
+  /* A random number for this phone, so a contractor can see when one phone scanned for two people. */
+  const dev = demo ? 'demo-' + slot : store.get('dev') || (() => { const d = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); store.set('dev', d); return d; })();
+
+  /* ---------- talking to the server ---------- */
+  const persist = () => { if (demo) return; store.set('token-' + slot, S.token); store.set('data-' + slot, S.data); store.set('queue-' + slot, S.queue.length ? S.queue : null); };
+  const showErr = e => { const k = ERR[e.message] ? e.message : 'unknown'; lastErr = k; if (e.message === 'login') { S.token = null; S.data = null; S.view = 'login'; } S.err = L(ERR[k]); };
+  let loading = null;
+  async function load() {
+    if (!S.token) return draw();
+    if (loading) return loading;
+    loading = (async () => { try { if (S.queue.length) await flush(); S.data = await be.call('me', S.token); S.offline = false; persist(); } catch (e) { if (e.message === 'offline') S.offline = true; else if (e.message === 'login') { S.token = null; S.data = null; persist(); } } })();
+    await loading; loading = null; draw();
+  }
