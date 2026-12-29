@@ -5,6 +5,8 @@ const Backend = (() => {
   function live({ url, key }) {
     return {
       live: true, now: () => Date.now(),
+      /* puts the shared test accounts back to a made-up month, at most once an hour */
+      async test() { await fetch(url.replace(/\/+$/, '') + '/rest/v1/rpc/pramaan_test', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key }, body: '{}' }); },
       async call(action, token = null, p = {}) {
         let r; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25000);
         try {
