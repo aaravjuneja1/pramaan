@@ -8,7 +8,7 @@ const Backend = (() => {
       /* puts the shared test accounts back to a made-up month, at most once an hour */
       async test() { await fetch(url.replace(/\/+$/, '') + '/rest/v1/rpc/pramaan_test', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key }, body: '{}' }); },
       async call(action, token = null, p = {}) {
-        const fn = /^(jobs|job_|rate_boss)/.test(action) ? 'pramaan_jobs' : 'pramaan_api';
+        const fn = /^(jobs|job_)/.test(action) ? 'pramaan_jobs' : 'pramaan_api';
         let r; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25000);
         try {
           r = await fetch(url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, ...(key.startsWith('ey') && { Authorization: 'Bearer ' + key }) }, body: JSON.stringify({ action, token, p }), signal: stop.signal });
@@ -97,7 +97,7 @@ const Backend = (() => {
       delete_me(u, p) {
         if (u.pin !== sha('demo' + p.pin)) fail('bad_login'); if (u.role === 'contractor' && by('sites', 'owner', u.id)) fail('has_sites');
         const ms = of('members', 'user', u.id).map(m => m.id); D.photos = D.photos.filter(x => !ms.includes(x.member)); for (const k in D.sessions) if (D.sessions[k] === u.id) delete D.sessions[k];
-        Object.assign(u, { name: 'Deleted', phone: null, pin: null, age: null, trade: null, claim: null, gone: true }); D.ratings = D.ratings.filter(g => g.worker !== u.id); D.requests = D.requests.filter(z => z.user !== u.id); return {};
+        Object.assign(u, { name: 'Deleted', phone: null, pin: null, age: null, trade: null, claim: null, gone: true }); D.requests = D.requests.filter(z => z.user !== u.id); return {};
       },
       photo(u, p) {
         const x = by('photos', 'id', p.id), s = x && by('sites', 'id', x.site), mine = x && by('members', 'id', x.member).user === u.id;
@@ -135,22 +135,19 @@ const Backend = (() => {
       },
       history(m, s) { return { broken: broken(s.id), lines: of('events', 'site', s.id).slice(-200).reverse().map(e => ({ n: e.n, at: stamp(e.at), by: e.by, type: e.type, data: e.data, seal: e.seal.slice(0, 8) })) }; }
     };
-    /* The job board and ratings, as in jobs.sql. */
-    D.openings ||= []; D.requests ||= []; D.ratings ||= [];
+    /* The job board, as in jobs.sql. */
+    D.openings ||= []; D.requests ||= [];
     const counted = x => ['approved', 'half', 'silent', 'signed'].includes(state(x));
     const workOf = boss => D.members.filter(m => by('sites', 'id', m.site).owner === boss);
-    const daysWith = (w, boss) => D.days.filter(x => counted(x) && workOf(boss).some(m => m.id === x.member && m.user === w)).length;
     const daysCounted = w => new Set(D.days.filter(x => counted(x) && x.d > iso(now() - 365 * 24 * HOUR) && by('members', 'id', x.member).user === w).map(x => x.d)).size;
-    const ratingOf = boss => { const l = of('ratings', 'boss', boss), n = l.length; return n < 3 ? { n } : { n, avg: Math.round(l.reduce((a, r) => a + r.stars, 0) / n * 10) / 10, paid: l.filter(r => r.paid).length, safe: l.filter(r => r.safe).length, respect: l.filter(r => r.respect).length }; };
     const factsOf = boss => { const ms = workOf(boss).map(m => m.id), ps = D.pays.filter(y => ms.includes(y.member)); return { days: D.days.filter(x => ms.includes(x.member) && counted(x)).length, paid_ok: ps.filter(y => y.ok === true).length, paid_no: ps.filter(y => y.ok === false).length }; };
     const JOBS = {
       jobs(u) {
         const open = D.openings.filter(q => q.open).reverse();
         if (u.role === 'worker') return {
-          openings: open.map(q => { const k = by('sites', 'id', q.site), b = by('users', 'id', k.owner), z = D.requests.find(z => z.opening === q.id && z.user === u.id); return { id: q.id, trade: q.trade, wage: q.wage, pay_every: q.pay_every || 'week', need: q.need, note: q.note, site_id: k.id, site: k.name, address: k.address, lat: k.lat, lng: k.lng, contractor: b.name, firm: b.firm ?? null, rating: ratingOf(b.id), facts: factsOf(b.id), asked: z?.status ?? null, phone: z?.status === 'yes' ? b.phone : null }; }).sort((a, b) => !a.asked - !b.asked),
-          bosses: [...new Set(of('members', 'user', u.id).map(m => by('sites', 'id', m.site).owner))].map(id => { const b = by('users', 'id', id), g = D.ratings.find(g => g.boss === id && g.worker === u.id); return { id, name: b.name, firm: b.firm ?? null, days: daysWith(u.id, id), rating: ratingOf(id), mine: g ? { stars: g.stars, paid: g.paid, safe: g.safe, respect: g.respect } : null }; }).sort((a, b) => a.name < b.name ? -1 : 1)
+          openings: open.map(q => { const k = by('sites', 'id', q.site), b = by('users', 'id', k.owner), z = D.requests.find(z => z.opening === q.id && z.user === u.id); return { id: q.id, trade: q.trade, wage: q.wage, pay_every: q.pay_every || 'week', need: q.need, note: q.note, site_id: k.id, site: k.name, address: k.address, lat: k.lat, lng: k.lng, contractor: b.name, firm: b.firm ?? null, facts: factsOf(b.id), asked: z?.status ?? null, phone: z?.status === 'yes' ? b.phone : null }; }).sort((a, b) => !a.asked - !b.asked)
         };
-        return { rating: ratingOf(u.id), facts: factsOf(u.id), openings: open.filter(q => by('sites', 'id', q.site).owner === u.id).map(q => ({ id: q.id, trade: q.trade, wage: q.wage, pay_every: q.pay_every || 'week', need: q.need, note: q.note, site_id: q.site, site: by('sites', 'id', q.site).name,
+        return { openings: open.filter(q => by('sites', 'id', q.site).owner === u.id).map(q => ({ id: q.id, trade: q.trade, wage: q.wage, pay_every: q.pay_every || 'week', need: q.need, note: q.note, site_id: q.site, site: by('sites', 'id', q.site).name,
           requests: of('requests', 'opening', q.id).map(z => { const w = by('users', 'id', z.user); return { id: z.id, name: w.name, trade: w.trade ?? null, phone: w.phone ?? null, days: daysCounted(w.id), status: z.status }; }).sort((a, b) => (a.status !== 'asked') - (b.status !== 'asked')) })) };
       },
       job_ask(u, p) { if (u.role !== 'worker') fail('unknown'); D.openings.find(q => q.id === p.opening && q.open) || fail('job_closed'); if (D.requests.filter(z => z.user === u.id && z.status === 'asked').length >= 10) fail('too_many'); if (!D.requests.some(z => z.opening === p.opening && z.user === u.id)) D.requests.push({ id: id(), opening: p.opening, user: u.id, status: 'asked' }); return {}; },
@@ -158,11 +155,6 @@ const Backend = (() => {
       job_leave(u, p) {
         if (u.role !== 'worker') fail('unknown'); const m = D.members.find(m => m.site === p.site && m.user === u.id && !m.left); if (!m) fail('not_yours');
         m.left = true; m.cert = null; D.requests = D.requests.filter(z => !(z.user === u.id && D.openings.find(q => q.id === z.opening)?.site === m.site)); log(m.site, 'worker', 'leave', { w: m.code }); return {};
-      },
-      rate_boss(u, p) {
-        if (u.role !== 'worker') fail('unknown'); if (daysWith(u.id, p.boss) < 5) fail('few_days');
-        if (!(p.stars >= 1 && p.stars <= 5) || [p.paid, p.safe, p.respect].some(v => typeof v !== 'boolean')) fail('rate_all');
-        D.ratings = D.ratings.filter(g => !(g.boss === p.boss && g.worker === u.id)); D.ratings.push({ boss: p.boss, worker: u.id, stars: Math.round(p.stars), paid: p.paid, safe: p.safe, respect: p.respect }); return {};
       },
       job_post(u, p) {
         if (u.role !== 'contractor') fail('unknown'); const s = by('sites', 'id', p.site); if (!s || s.owner !== u.id) fail('not_yours');
