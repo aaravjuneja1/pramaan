@@ -10,7 +10,7 @@ const Gov = (() => {
   const BENEFITS = [
     { id: 'xl', no: 'XL', en: 'Grant to buy work tools', hi: 'औज़ार ख़रीदने का अनुदान', pages: 3, fill: f => at(50, 21.8, f.name) + at(50, 23.9, f.father) + at(50, 26.2, f.addr) + at(50, 35, f.regno) + at(50, 54.4, f.dob) },
     { id: 'xlii', no: 'XLII', en: 'Medical help', hi: 'इलाज के लिए सहायता', pages: 1, fill: f => at(52, 20, f.name) + at(52, 21.6, f.addr) + at(52, 24.2, f.dob) + at(52, 26.9, f.regno) + at(74, 77.2, f.name, 22) + at(74, 80.2, f.addr, 24) + at(24, 84.8, dm(f.today), 16) },
-    { id: 'xliii', no: 'XLIII', en: 'Children’s education scholarship', hi: 'बच्चों की पढ़ाई की छात्रवृत्ति', pages: 3, fill: f => at(57, 55.2, f.name) + at(57, 56.9, f.regno) + at(57, 67.3, f.home || f.addr) },
+    { id: 'xliii', no: 'XLIII', en: 'Children’s education scholarship', hi: 'बच्चों की पढ़ाई की छात्रवृत्ति', pages: 3, fill: f => at(57, 55.2, f.name) + at(57, 56.9, f.regno) + at(57, 67.3, f.home) },
     { id: 'xliv', no: 'XLIV', en: 'Marriage help', hi: 'शादी के लिए सहायता', pages: 1, fill: f => at(58, 19, f.name) + at(58, 21.2, f.addr) + at(58, 23.3, f.regno) + at(58, 24.9, f.dob) + at(70, 84.3, f.name, 26) + at(23, 90.2, dm(f.today), 16) },
     { id: 'xxxiv', no: 'XXXIV', en: 'Maternity benefit', hi: 'प्रसूति लाभ', pages: 2, fill: f => at(48, 26.8, f.name, 40) + at(48, 28.5, f.addr, 40) + at(48, 30.9, f.regno) + at(48, 33.8, f.dob) + at(69, 90.4, f.name, 26) + at(21, 96.2, dm(f.today), 16) },
     { id: 'xxxv', no: 'XXXV', en: 'Pension (after 60)', hi: 'पेंशन (60 के बाद)', pages: 1, fill: f => at(52, 27.7, f.name, 40) + at(52, 29.3, f.addr, 40) + at(52, 32.5, f.regno) + at(70, 95.2, f.name, 26) + at(24, 97.9, dm(f.today), 16) }
