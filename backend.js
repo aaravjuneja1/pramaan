@@ -147,14 +147,18 @@ const Backend = (() => {
       jobs(u) {
         const open = D.openings.filter(q => q.open).reverse();
         if (u.role === 'worker') return {
-          openings: open.map(q => { const k = by('sites', 'id', q.site), b = by('users', 'id', k.owner), z = D.requests.find(z => z.opening === q.id && z.user === u.id); return { id: q.id, trade: q.trade, wage: q.wage, need: q.need, note: q.note, site: k.name, address: k.address, lat: k.lat, lng: k.lng, contractor: b.name, firm: b.firm ?? null, rating: ratingOf(b.id), facts: factsOf(b.id), asked: z?.status ?? null, phone: z?.status === 'yes' ? b.phone : null }; }).sort((a, b) => !a.asked - !b.asked),
+          openings: open.map(q => { const k = by('sites', 'id', q.site), b = by('users', 'id', k.owner), z = D.requests.find(z => z.opening === q.id && z.user === u.id); return { id: q.id, trade: q.trade, wage: q.wage, pay_every: q.pay_every || 'week', need: q.need, note: q.note, site_id: k.id, site: k.name, address: k.address, lat: k.lat, lng: k.lng, contractor: b.name, firm: b.firm ?? null, rating: ratingOf(b.id), facts: factsOf(b.id), asked: z?.status ?? null, phone: z?.status === 'yes' ? b.phone : null }; }).sort((a, b) => !a.asked - !b.asked),
           bosses: [...new Set(of('members', 'user', u.id).map(m => by('sites', 'id', m.site).owner))].map(id => { const b = by('users', 'id', id), g = D.ratings.find(g => g.boss === id && g.worker === u.id); return { id, name: b.name, firm: b.firm ?? null, days: daysWith(u.id, id), rating: ratingOf(id), mine: g ? { stars: g.stars, paid: g.paid, safe: g.safe, respect: g.respect } : null }; }).sort((a, b) => a.name < b.name ? -1 : 1)
         };
-        return { rating: ratingOf(u.id), facts: factsOf(u.id), openings: open.filter(q => by('sites', 'id', q.site).owner === u.id).map(q => ({ id: q.id, trade: q.trade, wage: q.wage, need: q.need, note: q.note, site: by('sites', 'id', q.site).name,
+        return { rating: ratingOf(u.id), facts: factsOf(u.id), openings: open.filter(q => by('sites', 'id', q.site).owner === u.id).map(q => ({ id: q.id, trade: q.trade, wage: q.wage, pay_every: q.pay_every || 'week', need: q.need, note: q.note, site_id: q.site, site: by('sites', 'id', q.site).name,
           requests: of('requests', 'opening', q.id).map(z => { const w = by('users', 'id', z.user); return { id: z.id, name: w.name, trade: w.trade ?? null, phone: w.phone ?? null, days: daysCounted(w.id), status: z.status }; }).sort((a, b) => (a.status !== 'asked') - (b.status !== 'asked')) })) };
       },
       job_ask(u, p) { if (u.role !== 'worker') fail('unknown'); D.openings.find(q => q.id === p.opening && q.open) || fail('job_closed'); if (D.requests.filter(z => z.user === u.id && z.status === 'asked').length >= 10) fail('too_many'); if (!D.requests.some(z => z.opening === p.opening && z.user === u.id)) D.requests.push({ id: id(), opening: p.opening, user: u.id, status: 'asked' }); return {}; },
       job_unask(u, p) { if (u.role !== 'worker') fail('unknown'); D.requests = D.requests.filter(z => !(z.opening === p.opening && z.user === u.id)); return {}; },
+      job_leave(u, p) {
+        if (u.role !== 'worker') fail('unknown'); const m = D.members.find(m => m.site === p.site && m.user === u.id && !m.left); if (!m) fail('not_yours');
+        m.left = true; m.cert = null; D.requests = D.requests.filter(z => !(z.user === u.id && D.openings.find(q => q.id === z.opening)?.site === m.site)); log(m.site, 'worker', 'leave', { w: m.code }); return {};
+      },
       rate_boss(u, p) {
         if (u.role !== 'worker') fail('unknown'); if (daysWith(u.id, p.boss) < 5) fail('few_days');
         if (!(p.stars >= 1 && p.stars <= 5) || [p.paid, p.safe, p.respect].some(v => typeof v !== 'boolean')) fail('rate_all');
@@ -163,10 +167,15 @@ const Backend = (() => {
       job_post(u, p) {
         if (u.role !== 'contractor') fail('unknown'); const s = by('sites', 'id', p.site); if (!s || s.owner !== u.id) fail('not_yours');
         if (!(p.wage >= 100 && p.wage <= 1e4 && p.need >= 1 && p.need <= 200)) fail('bad_amount'); if (D.openings.filter(q => q.open && by('sites', 'id', q.site).owner === u.id).length >= 10) fail('too_many');
-        D.openings.push({ id: id(), site: s.id, trade: cut(p.trade || 'Helper', 30), wage: Math.round(p.wage), need: Math.round(p.need), note: cut(p.note, 120), open: true }); return {};
+        D.openings.push({ id: id(), site: s.id, trade: cut(p.trade || 'Helper', 30), wage: Math.round(p.wage), need: Math.round(p.need), note: cut(p.note, 120), pay_every: ['day', 'week', 'month'].includes(p.pay_every) ? p.pay_every : 'week', open: true }); return {};
       },
       job_close(u, p) { const q = D.openings.find(q => q.id === p.opening); if (u.role !== 'contractor' || !q || by('sites', 'id', q.site).owner !== u.id) fail('not_yours'); q.open = false; return {}; },
-      job_reply(u, p) { const z = by('requests', 'id', p.request), q = z && D.openings.find(q => q.id === z.opening); if (u.role !== 'contractor' || !q || by('sites', 'id', q.site).owner !== u.id) fail('not_yours'); z.status = p.ok ? 'yes' : 'no'; return {}; }
+      job_reply(u, p) { const z = by('requests', 'id', p.request), q = z && D.openings.find(q => q.id === z.opening); if (u.role !== 'contractor' || !q || by('sites', 'id', q.site).owner !== u.id) fail('not_yours'); if (z.status !== 'asked') fail('changed'); z.status = p.ok ? 'yes' : 'no';
+        if (p.ok) {
+          const s = by('sites', 'id', q.site), m = D.members.find(m => m.site === s.id && m.user === z.user) || addMember(s, { id: z.user }, 'contractor', 'join');
+          m.left = false; m.rate_ok = m.rate === q.wage ? m.rate_ok : null; m.rate = q.wage; log(s.id, 'contractor', 'hired', { w: m.code, rate: q.wage, every: q.pay_every || 'week' });
+        }
+        return {}; }
     };
     function run(action, token, p) {
       if (OPEN[action]) return OPEN[action](p);
