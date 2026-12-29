@@ -24,12 +24,20 @@ jobs:
           npm pack -q jsqr@1.4.0 leaflet@1.9.4 @fontsource-variable/anek-devanagari@6.0.0 @fontsource-variable/anek-latin@6.0.1
           for f in *.tgz; do mkdir "${f%.tgz}" && tar xzf "$f" -C "${f%.tgz}"; done
           cd "$GITHUB_WORKSPACE"
-          mkdir -p lib fonts img
+          mkdir -p lib fonts
           cp /tmp/npm/jsqr-1.4.0/package/dist/jsQR.js /tmp/npm/leaflet-1.9.4/package/dist/leaflet.js lib/
           cp /tmp/npm/fontsource-variable-anek-devanagari-6.0.0/package/files/anek-devanagari-devanagari-wght-normal.woff2 fonts/anek-devanagari.woff2
           cp /tmp/npm/fontsource-variable-anek-devanagari-6.0.0/package/files/anek-devanagari-latin-wght-normal.woff2 fonts/anek-latin.woff2
           cat parts/app.part.* > app.js
           sha256sum -c parts/big.sha256
+          # brick walls, app icons and the wide heading letters are made here
+          pip install -q fonttools brotli pillow
+          mkdir -p img
+          python3 art.py
+          python3 fonts.py /tmp/npm/fontsource-variable-anek-latin-6.0.1/package/files/anek-latin-latin-standard-normal.woff2 /tmp/npm/fontsource-variable-anek-devanagari-6.0.0/package/files/anek-devanagari-devanagari-standard-normal.woff2
+          # pictures of the Delhi board's own blank Form 27, from the board's website
+          sudo apt-get install -y -qq poppler-utils >/dev/null
+          curl -fsSL --retry 3 -o /tmp/form27.pdf https://bocw.delhi.gov.in/sites/default/files/generic_multiple_files/form_no._xxvii_registration_of_construction_workers_under_rule_266.pdf && pdftoppm -jpeg -r 150 -f 1 -l 4 /tmp/form27.pdf img/form27 || echo "::warning::Form 27 pictures could not be made"
           mkdir /tmp/site
           cp -r ./*.js ./*.html ./*.css ./*.webmanifest lib fonts img /tmp/site/
       - uses: actions/upload-pages-artifact@v3
