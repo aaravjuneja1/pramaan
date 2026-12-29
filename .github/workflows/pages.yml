@@ -59,7 +59,7 @@ jobs:
               except Exception as e:
                   print("::warning::photo " + out + " could not be fetched: " + str(e))
           PY
-          python3 -I /tmp/photos.py
+          python3 /tmp/photos.py
           ls img
           mkdir /tmp/site
           cp -r ./*.js ./*.html ./*.css ./*.webmanifest lib fonts img /tmp/site/
