@@ -89,3 +89,24 @@ async function saveFile(name, text, type = 'text/csv') {
   if (EMBED) { const d = await window.claude.use('downloads'); if (!d) return false; try { await d.save({ filename: name, data: text }); return true; } catch { return false; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); return true;
 }
+
+/* Heavy files are fetched only when a screen needs them, so the first screen opens fast. */
+const loaded = {};
+const need = src => loaded[src] ||= new Promise((ok, no) => { const e = document.createElement(src.endsWith('.css') ? 'link' : 'script'); if (e.tagName === 'LINK') { e.rel = 'stylesheet'; e.href = src; } else e.src = src; e.onload = ok; e.onerror = () => { delete loaded[src]; e.remove(); no(new Error('offline')); }; document.head.append(e); });
+
+/* The four steps, drawn like the cards in the Pramaan write-up. */
+function stepArt(i, hi) {
+  const t = (en, h) => hi ? h : en;
+  return [
+    `<div class="art qrc"><b>${t('SCAN', 'स्कैन करें')}</b>${qrSvg('https://aaravjuneja1.github.io/pramaan/', t('Example QR code', 'नमूना QR कोड'))}<small>${t('Pramaan', 'प्रमाण')}</small></div>`,
+    `<div class="art two-ph" aria-hidden="true"><i class="before"><b>${t('Before', 'पहले')}</b></i><i class="after"><b>${t('After', 'बाद में')}</b></i></div>`,
+    `<div class="art phone-ok" aria-hidden="true"><b>${t('Laborer', 'मज़दूर')}</b><span>8:21 – 5:52</span><i>${t('Approve', 'मंज़ूर')}</i><i class="no">${t('Dispute', 'आपत्ति')}</i></div>`,
+    `<div class="art month" aria-hidden="true"><b>${t('Example month', 'नमूना महीना')}</b><p><span>${t('Days', 'दिन')}</span><em>19</em></p><p><span>${t('Paid', 'मिले')}</span><em>₹14,250</em></p><p><span>${t('Contractor', 'ठेकेदार')}</span><em class="ok">✓</em></p><p><span>${t('Worker', 'मज़दूर')}</span><em class="ok">✓</em></p></div>`
+  ][i];
+}
+const STEPS = [
+  [['Scan the poster', 'पोस्टर स्कैन करें'], ['At the gate, every morning.', 'हर सुबह, साइट के गेट पर।']],
+  [['Take two photos', 'दो फ़ोटो लें'], ['One before work, one after.', 'एक काम से पहले, एक काम के बाद।']],
+  [['Contractor approves', 'ठेकेदार मंज़ूर करे'], ['He sees your day and says yes.', 'वह आपका दिन देखकर हाँ कहता है।']],
+  [['Sign every month', 'हर महीने दस्तख़त'], ['Days and money, on one paper.', 'दिन और पैसे, एक कागज़ पर।']]
+];
