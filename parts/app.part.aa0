@@ -17,6 +17,4 @@ function createApp(root, { be, slot = 'me', demo = null, hi = true }) {
   async function load() {
     if (!S.token) return draw();
     if (loading) return loading;
-    loading = (async () => { try { if (S.queue.length) await flush(); S.data = await be.call('me', S.token); S.offline = false; persist(); } catch (e) { if (e.message === 'offline') S.offline = true; else if (e.message === 'login') { S.token = null; S.data = null; persist(); } } })();
-    await loading; loading = null; draw();
-  }
+    loading = (async () => { try { if (S.queue.length) await flush(); S.data = await be.call('me', S.token); if (onJobs()) S.jobs = await be.call('jobs', S.token); S.offline = false; persist(); } catch (e) { if (e.message === 'offline') S.offline = true; else if (e.message === 'login') { S.token = null; S.data = null; persist(); } 
