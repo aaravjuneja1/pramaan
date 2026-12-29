@@ -179,3 +179,9 @@ header.brand{padding:10px 14px 12px!important}.brand h1{font-size:48px;line-heig
 .real .toast{left:auto;width:380px;right:24px;bottom:24px}
 .real .sheet{left:50%;width:560px;transform:translateX(-50%);box-shadow:0 0 0 100vmax #120d0bcc}
 }
+
+/* Front page: photos, penalties and pricing inside the brick design */
+.photo{margin:14px 0}.photo img{display:block;width:100%;height:auto;max-height:440px;object-fit:cover;border:4px solid var(--ink);border-radius:10px;box-shadow:8px 8px 0 var(--brick)}
+.prose table.risks{width:100%}.risks th,.risks td{text-align:left;vertical-align:top}.risks td:nth-child(2){font-weight:800}.risks td:last-child{white-space:nowrap}
+.plans{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:10px}.plan{background:#fff;border:3px solid var(--ink);border-radius:10px;padding:18px}.plan.main{box-shadow:8px 8px 0 var(--brick)}.plan .amt{font-size:44px;font-weight:800;line-height:1.3;margin:0}.plan .amt small{display:block;font-size:15px;font-weight:400;color:var(--soft)}.prose .plan ul{padding-left:18px;margin:10px 0 0}.prose .plan li{font-size:16px;margin:4px 0}
+.lp footer small a, footer small a{display:inline!important;background:none!important;border:0!important;padding:0!important;margin:0 4px!important;color:inherit!important;text-decoration:underline;font:inherit!important;min-height:0!important;box-shadow:none!important}
