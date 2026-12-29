@@ -205,3 +205,15 @@ header.brand{padding:10px 14px 12px!important}.brand h1{font-size:48px;line-heig
 .app h3{border-bottom:2px solid var(--ink);padding-bottom:4px}
 .docs em.fno{border:1.5px solid var(--ink);border-radius:2px;background:#fff}
 @media(max-width:480px){.prose .forms td,.prose .risks td,.prose .risks th{padding:5px 4px;font-size:13.5px;overflow-wrap:anywhere}.risks td:last-child{white-space:normal}}
+
+/* Laptop: quick links on the front page, a two-panel welcome screen, contractor points side by side */
+.topbar .jump{display:none}
+@media(min-width:961px){
+.topbar .jump{display:flex;gap:2px;margin-right:10px}.topbar .jump button{border:0;background:none;color:#fff;font-size:16px;cursor:pointer}.topbar .jump button:hover{text-decoration:underline}
+.prose dl.trio{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}.prose dl.trio>div{display:block;border-top:3px solid var(--brick);padding-top:10px}
+.real .app:has(>main.welcome){grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:'note note' 'top body' 'top bar'}
+.real .app:has(>main.welcome)>header.brand{align-content:center;justify-content:stretch;padding:40px!important}
+.real .app:has(>main.welcome)>header.brand h1{font-size:96px}.real .app:has(>main.welcome)>header.brand p{font-size:24px}
+.real .app:has(>main.welcome)>main.welcome{grid-area:2/2/4/3;padding:32px max(32px,(100% - 460px)/2)}
+}
+@media(min-width:961px){.real .app:has(>main.welcome)>header.brand{position:relative}.real .app:has(>main.welcome)>header.brand .lang,.real .app:has(>main.welcome)>header.brand .listen{position:absolute;top:24px}.real .app:has(>main.welcome)>header.brand .lang{left:24px}.real .app:has(>main.welcome)>header.brand .listen{right:24px}}
