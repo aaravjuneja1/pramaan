@@ -42,6 +42,24 @@ jobs:
           for f in xxxiv:form_no._xxxiv_maternity_benefit_under_rule_271 xliii:form_no._xliii_financial_assistance_for_education_under_rule_281 xliv:form_no._xliv_financial_assistance_for_marriage_under_rule_282 xlii:form_no._xlii_medical_assistance_under_rule_280 xl:form_no._xl_grant_for_the_purchase_of_work_related_tools_under_rule_276_a xxxv:form_no._xxxv_pension_benefit_under_rule_273_1; do
             curl -fsSL --retry 3 -o /tmp/f.pdf "https://bocw.delhi.gov.in/sites/default/files/generic_multiple_files/${f#*:}.pdf" && pdftoppm -jpeg -r 110 -f 1 -l 4 /tmp/f.pdf "img/bocw-${f%%:*}" || echo "::warning::${f%%:*} could not be made"
           done
+          # photographs for the front page (Wikimedia Commons, credited in the page footer)
+          cat > /tmp/photos.py <<'PY'
+          import io, urllib.request, urllib.parse
+          from PIL import Image
+          for out, width, name in [
+              ("p-women", 1200, "Women_Construction_Workers_-_Outside_Golden_Temple_-_Amritsar_-_Punjab_-_India_(12675218333).jpg"),
+              ("p-woman", 900, "Woman_Construction_Worker_-_Allahabad_-_Uttar_Pradesh_-_India_(12566007015).jpg"),
+              ("p-man", 1200, "Male_labour_working_at_Building_construction_site.jpg")]:
+              url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(name) + "?width=1280"
+              req = urllib.request.Request(url, headers={"User-Agent": "PramaanBuild/1.0 (https://github.com/aaravjuneja1/pramaan)"})
+              try:
+                  im = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=60).read())).convert("RGB")
+                  im.thumbnail((width, width * 2))
+                  im.save("img/" + out + ".webp", quality=76, method=6)
+              except Exception as e:
+                  print("::warning::photo " + out + " could not be fetched: " + str(e))
+          PY
+          python3 -I /tmp/photos.py
           ls img
           mkdir /tmp/site
           cp -r ./*.js ./*.html ./*.css ./*.webmanifest lib fonts img /tmp/site/
