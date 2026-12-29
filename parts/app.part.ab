@@ -1,3 +1,8 @@
+  const newSite = back => page(t('New site', 'नई साइट'), `${field('siten', t('Site name', 'साइट का नाम'), 'maxlength="60"')}${field('sitea', t('Address', 'पता'), 'maxlength="160"')}${pick('sites', t('State', 'राज्य'), ['Delhi', 'Haryana', 'Uttar Pradesh', 'Other'].map(x => [x, x]))}<p class="fine">${t('Days are counted for the state the site is in, because each state has its own welfare board.', 'दिन उसी राज्य में गिने जाते हैं जहाँ साइट है, क्योंकि हर राज्य का अपना बोर्ड है।')}</p>${err()}${btn('new_site', t('Make the site', 'साइट बनाएँ'), 'go')}`, back);
+  function bossExtra(v) {
+    const s = site();
+    if (v === 'newsite') return newSite('view:');
+    if (v === 'add') return page(t('Add a worker', 'मज़दूर जोड़ें'), `<p>${t('Only for someone with no working phone. Everyone else should scan the poster.', 'सिर्फ़ उनके लिए जिनके पास चालू फ़ोन नहीं है। बाकी सब पोस्टर स्कैन करें।')}</p>${field('wname', t('Their name', 'उनका नाम'), 'maxlength="60"')}${pick('wtrade', t('Their work', 'उनका काम'), Object.entries(TRADES).map(([k, h]) => [k, t(k, h)]))}${tickbox('wok', t('They are 18 or older. I read them what Pramaan saves, and they agreed.', 'वे 18 साल या उससे बड़े हैं। मैंने उन्हें बताया कि प्रमाण क्या रखता है, और वे सहमत हैं।'))}${err()}${btn('add_worker', t('Add', 'जोड़ें'), 'go')}`);
     if (v === 'move') return page(t('Location', 'जगह'), `${pick('radius', t('How far from the middle a scan still counts', 'बीच से कितनी दूर तक स्कैन गिना जाए'), [['100', '100 m'], ['150', '150 m'], ['200', '200 m'], ['300', '300 m'], ['500', '500 m']])}<p>${t('Standing at the site? Press the yellow button. If not, tap the site on the map and save the pin.', 'साइट पर खड़े हैं? पीला बटन दबाएँ। नहीं, तो नक्शे पर साइट को छूकर पिन दर्ज करें।')}</p><div class="map tall" data-map="pick"></div>${err()}${btn('place', t('Save where I am standing', 'जहाँ खड़े हैं वही दर्ज करें'), 'go')}${btn('pin', t('Save the pin on the map', 'नक्शे का पिन दर्ज करें'), 'line')}`);
     if (v === 'late') return page(t('Add a missed day', 'छूटा हुआ दिन जोड़ें'), `${pick('lm', t('Worker', 'मज़दूर'), s.members.filter(m => !m.left && m.name !== 'Deleted').map(m => [m.id, esc(m.name)]))}${field('ld', t('Day', 'दिन'), `type="date" max="${S.data.today}" min="${plus(S.data.today, -31)}"`)}${err()}${btn('add_day', t('Add and approve this day', 'दिन जोड़ें और मंज़ूर करें'), 'go')}`);
     if (v === 'history') { const h = S.hist; return page(t('Full history', 'पूरा इतिहास'), !h ? '<span class="spin"></span>' : `<p class="note ${h.broken ? 'badn' : 'good'}">${h.broken ? t(`Line ${h.broken} was changed after it was saved.`, `लाइन ${h.broken} बाद में बदली गई है।`) : t('Every line matches its seal. Nothing has been changed.', 'हर लाइन सही है। कुछ भी बदला नहीं गया।')}</p><ol class="hist">${h.lines.map(e => `<li value="${e.n}"><b>${hist(e)}</b><small>${dn(Backend.iso(Date.parse(e.at)))}, ${clock(e.at)} <code>${e.seal}</code></small></li>`).join('')}</ol>`); }
@@ -34,18 +39,19 @@
     if (v === 'help') return help();
     if (v === 'account') return account();
     if (S.data.me.admin && v === 'admin') return adminView(); if (S.data.me.admin && v.startsWith('person-')) return personView(v.slice(7));
-    if (!s) return w ? { html: `<main class="mid">${wall(0, 0)}<h1>${t('Scan the poster at your site', 'साइट का पोस्टर स्कैन करें')}</h1>${err()}${btn('scan', ico('qr') + t('Scan', 'स्कैन करें'), 'go')}</main>`, say: t('Press the yellow button and scan the poster.', 'पीला बटन दबाएँ और पोस्टर स्कैन करें।') } : newSite('view:account');
-    if (v.startsWith('day-')) return dayView(v.slice(4)); if (v === 'form27') return form27();
-    if (w) return { today: workerToday, days: workerDays, money: workerMoney, papers: workerPapers }[S.tab]();
+    if (w && v === 'jobs') return { ...page(t('Find work', 'काम खोजें'), work.worker().html.replace(/^<main class="jobs">|<\/main>$/g, '')), say: work.worker().say };
+    if (!s) return w ? { html: `<main class="mid">${btn('view:account', t('My account', 'मेरा खाता'), 'link')}<h1>${t('Start at your site, or find work', 'साइट पर काम शुरू करें, या काम खोजें')}</h1>${err()}${btn('scan', ico('qr') + t('Scan the site poster', 'साइट का पोस्टर स्कैन करें'), 'go')}${btn('jobs', ico('people') + t('Find work', 'काम खोजें'), 'line')}</main>`, say: t('Scan the poster at your site, or press find work.', 'साइट का पोस्टर स्कैन करें, या काम खोजें दबाएँ।') } : newSite('view:account');
+    if (v.startsWith('day-')) return dayView(v.slice(4)); if (v === 'form27' || v === 'cert' || v.startsWith('ben-')) return form27(v);
+    if (w) return { today: workerToday, days: workerDays, money: workerMoney, papers: workerPapers, work: work.worker }[S.tab]();
     if (v.startsWith('pay-')) return payView(v.slice(4)); if (v.startsWith('sign-')) return signView(v.slice(5)); if (v) { const x = bossExtra(v); if (x) return x; }
-    return { today: bossToday, approve: bossApprove, pay: bossPay, papers: bossPapers, site: bossSite }[S.tab]?.() || bossToday();
+    return { today: bossToday, approve: bossApprove, pay: bossPay, hire: work.boss, papers: bossPapers, site: bossSite }[S.tab]?.() || bossToday();
   }
   let last = '';
   function draw() {
     const v = current(), full = S.token && S.data && site() && !S.view, w = S.data?.me.role === 'worker', a = document.activeElement, focus = root.contains(a) ? a.id && '#' + CSS.escape(a.id) : '', y = $('main', root)?.scrollTop, key = [!!S.token, S.tab, S.view, S.site, S.hi].join();
     const head = full ? `${isTest() ? `<p class="offl test">${t('Test account. Nothing here is real.', 'टेस्ट खाता। यहाँ कुछ भी असली नहीं है।')}</p>` : ''}<header><button type="button" class="me" data-a="view:account"><i class="face">${esc(S.data.me.name.trim().slice(0, 1))}</i><span class="nm"><b>${esc(S.data.me.name)}</b><span>${esc(site().name)}</span></span></button>${btn('listen', ico('say') + `<span>${t('Listen', 'सुनें')}</span>`, 'listen')}${btn('lang', S.hi ? 'English' : 'हिंदी', 'lang')}</header>` : '';
     const n = full && !w ? site().members.reduce((k, m) => k + open(m).length, 0) : 0;
-    root.innerHTML = `${S.offline && S.data ? `<p class="offl">${t('No internet. Your scans are kept on this phone.', 'इंटरनेट नहीं है। आपके स्कैन इसी फ़ोन में रखे हैं।')}</p>` : ''}${head}${v.html}${full ? nav(w ? [['today', 'home', t('Today', 'आज')], ['days', 'wall', t('My days', 'मेरे दिन')], ['money', 'rupee', t('Money', 'पैसे')], ['papers', 'paper', t('Papers', 'कागज़')]] : [['today', 'home', t('Today', 'आज')], ['approve', 'tick', t('Approve', 'मंज़ूरी'), n], ['pay', 'rupee', t('Wages', 'मज़दूरी')], ['papers', 'paper', t('Papers', 'कागज़')], ['site', 'gate', t('Site', 'साइट')]]) : ''}`;
+    root.innerHTML = `${S.offline && S.data ? `<p class="offl">${t('No internet. Your scans are kept on this phone.', 'इंटरनेट नहीं है। आपके स्कैन इसी फ़ोन में रखे हैं।')}</p>` : ''}${head}${v.html}${full ? nav(w ? [['today', 'home', t('Today', 'आज')], ['days', 'wall', t('My days', 'मेरे दिन')], ['money', 'rupee', t('Money', 'पैसे')], ['papers', 'paper', t('Forms', 'फ़ॉर्म')], ['work', 'people', t('Work', 'काम')]] : [['today', 'home', t('Today', 'आज')], ['approve', 'tick', t('Approve', 'मंज़ूरी'), n], ['pay', 'rupee', t('Wages', 'मज़दूरी')], ['hire', 'people', t('Hire', 'भर्ती')], ['papers', 'paper', t('Forms', 'फ़ॉर्म')], ['site', 'gate', t('Site', 'साइट')]]) : ''}`;
     root.lang = S.hi ? 'hi' : 'en'; root.classList.toggle('busy', !!S.busy); root.dataset.role = w ? 'worker' : S.data ? 'contractor' : 'door';
     if (key === last) { const m = $('main', root); if (m) m.scrollTop = y || 0; if (focus) $(focus, root)?.focus({ preventScroll: true }); }
     const changed = key !== last; last = key; S.say = v.say || ''; if (S.auto && S.say && S.say !== spoken && (changed || root.contains(document.activeElement) || true)) { spoken = S.say; speak(S.say, S.hi, noVoice); }
@@ -139,9 +145,11 @@
 
   /* ---------- buttons ---------- */
   const F = S.form, num = v => Math.round(+String(v ?? '').replace(/[^\d.]/g, ''));
+  const work = Work({ S, t, L, btn, field, pick, page, err, send, F, num, sites, slot, load: () => load(), draw: () => draw() });
   const enter = async (action, p) => { S.busy = action; S.err = ''; draw(); try { const r = await be.call(action, null, p); S.token = r.token; S.busy = ''; S.view = ''; for (const k in F) delete F[k]; persist(); const sc = S.scanned; await load(); if (sc && S.data?.me.role === 'worker') await arrive(sc.code); demo?.changed(api); } catch (e) { S.busy = ''; showErr(e); draw(); } };
   const A = {
-    tab(k) { setTab(k); }, view(k = '') { S.view = k; S.err = ''; S.sure = ''; delete F.radius; if (k === 'role' || k === 'boss') F.step = 0; if (k === 'history') { S.hist = null; } }, lang() { S.hi = !S.hi; spoken = ''; if (!demo) store.set('hi', S.hi); demo?.lang?.(S.hi); }, listen() { spoken = S.say; speak(S.say || t('Nothing to read here.', 'यहाँ पढ़ने को कुछ नहीं है।'), S.hi, noVoice); },
+    ...work.actions,
+    tab(k) { setTab(k); return onJobs() ? load() : undefined; }, view(k = '') { S.view = k; S.err = ''; S.sure = ''; delete F.radius; if (k === 'role' || k === 'boss') F.step = 0; if (k === 'history') { S.hist = null; } }, lang() { S.hi = !S.hi; spoken = ''; if (!demo) store.set('hi', S.hi); demo?.lang?.(S.hi); }, listen() { spoken = S.say; speak(S.say || t('Nothing to read here.', 'यहाँ पढ़ने को कुछ नहीं है।'), S.hi, noVoice); },
     reload: load, scan, start, agree() { S.view = 'join'; F.step = 0; },
     tour(i) { F.tour = +i; },
     step(d) {
@@ -191,9 +199,9 @@
     try {
       if (kind === 'slip') html = Docs.slip(await be.call('verify', null, { code: id }), id);
       if (kind === 'record') html = Docs.record(mine(), s, money(mine()));
-      if (kind === 'form27') { const f = { father: F.father, addr: F.addr, home: F.home, dob: F.dob, married: F.married }; store.set('form27-' + slot, f); html = Docs.form27(mine(), s, { ...f, name: S.data.me.name, trade: S.data.me.trade, today: S.data.today }); }
-      if (kind === 'poster') html = Docs.poster(s); if (kind === 'register') html = Docs.register(s, S.data.today, S.data.me);
-      const m = s.members.find(m => m.id === id); if (kind === 'proof') html = Docs.proof(m, s, money(m), S.data.me); if (kind === 'wage') html = Docs.wage(m, s, S.data.today, S.data.me);
+      if (['form27', 'cert', 'benefit'].includes(kind)) { const f = { father: F.father, addr: F.addr, home: F.home, dob: F.dob, married: F.married, regno: F.regno }; store.set('form27-' + slot, f); const all = { ...f, name: S.data.me.name, trade: S.data.me.trade, today: S.data.today }; html = kind === 'form27' ? Docs.form27(mine(), s, all) : kind === 'cert' ? Docs.certificate(mine(), s, all) : Gov.benefit(id, all); }
+      if (kind === 'poster') html = Docs.poster(s); if (kind === 'muster') html = Gov.muster(s, S.data.today, S.data.me); if (kind === 'wreg') html = Gov.wageRegister(s, S.data.today, S.data.me);
+      const m = s.members.find(m => m.id === id); if (kind === 'proof') html = Docs.proof(m, s, money(m), S.data.me); if (kind === 'wage') html = Gov.wageSlip(m, s, S.data.today, S.data.me);
       Docs.show(html, S.hi, kind);
     } catch (e) { showErr(e); draw(); }
   }
